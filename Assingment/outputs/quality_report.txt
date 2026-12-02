@@ -1,0 +1,420 @@
+FRESHFLOW JUICE COMPANY - NUMPY DATA ANALYST ASSIGNMENT
+NumPy version: 2.5.3 | data file: C:\Users\Admin\PycharmProjects\WelcomeScreen\Module_01\Assingment\freshflow_sales.csv
+
+==============================================================================
+D1. DATA DICTIONARY
+==============================================================================
+transaction_id       | Unique transaction identifier      | id       | positive integer, unique
+day_index            | Observation day                    | day      | 1-30
+outlet_id            | Outlet code                        | code     | 1=A, 2=B, 3=C
+product_code         | Product code                       | code     | 1-8 (see product dictionary)
+category_code        | Category code                      | code     | 1-4; must agree with product
+quantity             | Units sold                         | units    | positive integer
+unit_price           | Selling price per unit             | INR      | > 0
+unit_cost            | Direct cost per unit               | INR      | >= 0
+discount_rate        | Discount fraction (0.15 = 15%)     | fraction | 0 to 1 inclusive
+stock_before_units   | Recorded stock before sale         | units    | >= 0
+payment_code         | Payment method                     | code     | 1=Cash 2=UPI 3=Card 4=Other digital
+customer_rating      | Customer rating (may be missing)   | stars    | 1-5 or NaN
+Products : 1=Orange Juice; 2=Mango Juice; 3=Apple Juice; 4=Watermelon Juice; 5=Banana Smoothie; 6=Mixed Fruit Smoothie; 7=Lemonade; 8=Iced Tea
+Categories: 1=Juice; 2=Smoothie; 3=Lemonade; 4=Tea
+Payments : 1=Cash; 2=UPI; 3=Card; 4=Other digital
+
+==============================================================================
+PHASE 1 - ARRAY BASICS DEMO (small synthetic examples)
+==============================================================================
+list*2 = [1, 2, 3, 4, 1, 2, 3, 4]   vs   ndarray*2 = [2 4 6 8]   (vectorised arithmetic)
+np.asarray on existing array returns same object: True
+arange(0,10,2)=[0 2 4 6 8]  linspace(0,1,5)=[0.   0.25 0.5  0.75 1.  ]
+zeros(3)=[0. 0. 0.] ones(2)=[1. 1.] full(2,7)=[7 7]
+eye(3) shape=(3, 3)
+matrix shape=(3, 4) ndim=2 size=12 dtype=float64 itemsize=8 nbytes=96
+astype(float32): itemsize=4 nbytes=48 (half the memory)
+np.loadtxt on clean example:
+[[ 1.  10.5]
+ [ 2.  20.5]
+ [ 3.  30.5]]
+genfromtxt blank field -> NaN: [ 1.  5.  2. nan  3.  7.]  (shape (3, 2))
+single-row file stays 2-D with ndmin=2: shape=(1, 2)
+
+==============================================================================
+TASK A - DATA PROFILE
+==============================================================================
+File          : freshflow_sales.csv
+Shape         : (5000, 12)  (rows, columns)
+ndim / dtype  : 2 / float64
+Size / nbytes : 60000 elements / 480,000 bytes
+[OK] exactly 5000 data rows and 12 columns loaded
+Infinite values: 0   NaN values: 28
+
+column               missing         min         max        mean      median
+transaction_id             0   100001.00   105000.00   102500.60   102500.50
+day_index                  0        1.00       30.00       15.54       16.00
+outlet_id                  0        0.00        9.00        1.91        2.00
+product_code               0        1.00        8.00        4.10        4.00
+category_code              0        1.00        4.00        1.73        1.00
+quantity                   0       -3.00        8.00        4.50        5.00
+unit_price                 4      -79.48      224.77      107.17       98.80
+unit_cost                  4      -24.32      112.74       47.12       41.79
+discount_rate              0        0.00        1.19        0.11        0.10
+stock_before_units         0        0.00      120.00       64.72       65.00
+payment_code               0        1.00        4.00        2.27        2.00
+customer_rating           20        0.00        7.00        3.84        4.00
+[OK] id / code columns are finite and integer-valued -> safe to cast to int
+
+==============================================================================
+PHASE 2 - SELECTING AND FILTERING RECORDS
+==============================================================================
+First row            : [1.00001e+05 1.40000e+01 2.00000e+00 1.00000e+00 1.00000e+00 5.00000e+00
+ 8.89700e+01 3.67300e+01 1.00000e-01 1.18000e+02 2.00000e+00 3.00000e+00]
+Last row (-1)        : [1.050e+05 2.000e+00 3.000e+00 8.000e+00 4.000e+00 7.000e+00 6.863e+01
+ 2.545e+01 1.500e-01 7.800e+01 4.000e+00 1.000e+00]
+Rows 10-12, cols 5-8 : 
+[[  8.   114.75  47.69   0.  ]
+ [  1.    68.32  25.67   0.  ]
+ [  2.   121.36  53.7    0.15]]
+High-discount (>= 30%, valid) transactions: 5
+IDs: [100289, 101687, 101873, 102819, 102869]
+Invalid quantity (<=0): 4  IDs=[100070 100083 101838 104693]
+Outlet B & product in (1,2): 561 rows;  NOT in subset (~): 4439
+np.nonzero row positions of bad quantity: [  69   82 1837 4692]
+Fancy indexing rows [0,5,10] unit_price: [ 88.97 152.44 114.75]
+np.select discount tiers: high/invalid=7, low=2180, medium=1951, none=862
+np.where bulk (qty>=5) vs small: 2552 / 2448
+
+==============================================================================
+TASK B / C & D2-D3 - INTEGRITY AUDIT AND CLEANING STRATEGY
+==============================================================================
+rule                 rows flagged   disposition
+duplicate_id                   10   FLAG only - the copies differ in day/outlet/product/price, so they are different sales that share an ID (ID collision), not exact copies. Both kept.
+invalid_id                      0   EXCLUDE
+invalid_day                     0   EXCLUDE (cannot place in trend)
+unknown_outlet                  2   EXCLUDE (cannot attribute revenue to an outlet)
+unknown_product                 0   EXCLUDE
+unknown_payment                 0   FLAG only (payment not used in money metrics)
+category_mismatch               4   FLAG; product code trusted, corrected category stored in a separate array
+bad_quantity                    4   EXCLUDE (refund semantics unknown - not assumed)
+missing_price                   4   EXCLUDE from revenue & profit (no defensible imputation)
+bad_price                       2   EXCLUDE
+missing_cost                    4   EXCLUDE from the analytic set (profit unavailable; keeps one policy for all metrics)
+bad_cost                        2   EXCLUDE
+bad_discount                    2   EXCLUDE (discount >100% impossible)
+negative_stock                  0   FLAG only
+missing_rating                 20   KEEP; ratings use only valid values (never zero)
+bad_rating                      3   KEEP row; rating ignored in rating statistics
+high_discount                   5   FLAG & investigate - valid, kept
+zero_stock_sale                 5   FLAG & investigate - kept
+high_price                      3   FLAG & investigate - valid, kept
+
+Total rule violations (a row can break several rules): 70
+Unique rows with at least one flag                  : 70
+Rows EXCLUDED from analytic set                     : 20
+Rows RETAINED in analytic set                       : 4980
+Rules that fired at least once                      : 14 of 19
+
+Duplicate-ID evidence (5 colliding IDs):
+  ID 101571: 2 rows, identical other fields? False
+     day=1 outlet=3 product=4 qty=3 price=77.97
+     day=29 outlet=1 product=4 qty=6 price=81.80
+  ID 103849: 2 rows, identical other fields? False
+     day=19 outlet=1 product=2 qty=4 price=118.55
+     day=13 outlet=2 product=5 qty=5 price=143.56
+  ID 104041: 2 rows, identical other fields? False
+     day=9 outlet=2 product=4 qty=3 price=88.64
+     day=15 outlet=2 product=1 qty=5 price=86.18
+  ID 104593: 2 rows, identical other fields? False
+     day=27 outlet=2 product=4 qty=1 price=86.18
+     day=28 outlet=2 product=3 qty=4 price=118.55
+  ID 104838: 2 rows, identical other fields? False
+     day=14 outlet=1 product=2 qty=5 price=115.34
+     day=10 outlet=2 product=1 qty=6 price=91.46
+
+Cleaned analytic array: (4980, 12) (raw (5000, 12) preserved & read-only)
+
+==============================================================================
+TASK D / D4 - METRIC ENGINE
+==============================================================================
+Valid transactions (denominator)  : 4980
+Gross sales                       : INR 2,413,985.75
+Discount amount                   : INR 254,073.32
+Net revenue                       : INR 2,159,912.43
+Cost of goods sold                : INR 1,062,476.50
+Gross profit (before opex)        : INR 1,097,435.93
+Overall gross margin (GP/Net*100) : 50.81%  <- NOT mean of row margins
+Mean of row margins (for contrast): 52.16%  (do not report as overall)
+Weighted discount % (disc/gross)  : 10.53%
+Average transaction value (mean)  : INR 433.72
+Overall average selling price     : INR 96.18 per unit
+
+==============================================================================
+TASK E / PHASE 6 - OUTLET, PRODUCT AND CATEGORY COMPARISON
+==============================================================================
+
+OUTLETS
+name                      net revenue   gross profit    units  margin%
+Outlet A                      794,633        404,760    8,309     50.9
+Outlet B                      766,648        389,214    7,744     50.8
+Outlet C                      598,631        303,462    6,403     50.7
+  Rank by revenue      : Outlet A > Outlet B > Outlet C
+  Rank by gross profit : Outlet A > Outlet B > Outlet C
+  Rank by units        : Outlet A > Outlet B > Outlet C
+  Best margin: Outlet A (50.9%) | Lowest margin: Outlet C (50.7%)
+
+PRODUCTS
+name                      net revenue   gross profit    units  margin%
+Mixed Fruit Smoothie          379,689        165,941    2,355     43.7
+Mango Juice                   379,489        193,385    3,505     51.0
+Banana Smoothie               358,109        167,343    2,636     46.7
+Orange Juice                  307,512        162,141    3,835     52.7
+Apple Juice                   268,947        140,030    2,711     52.1
+Watermelon Juice              209,119        116,141    2,739     55.5
+Lemonade                      136,546         83,250    2,746     61.0
+Iced Tea                      120,501         69,205    1,929     57.4
+  Rank by revenue      : Mixed Fruit Smoothie > Mango Juice > Banana Smoothie > Orange Juice > Apple Juice > Watermelon Juice > Lemonade > Iced Tea
+  Rank by gross profit : Mango Juice > Banana Smoothie > Mixed Fruit Smoothie > Orange Juice > Apple Juice > Watermelon Juice > Lemonade > Iced Tea
+  Rank by units        : Orange Juice > Mango Juice > Lemonade > Watermelon Juice > Apple Juice > Banana Smoothie > Mixed Fruit Smoothie > Iced Tea
+  Best margin: Lemonade (61.0%) | Lowest margin: Mixed Fruit Smoothie (43.7%)
+
+CATEGORIES (using corrected category)
+name                      net revenue   gross profit    units  margin%
+Juice                       1,165,067        611,697   12,790     52.5
+Smoothie                      737,798        333,285    4,991     45.2
+Lemonade                      136,546         83,250    2,746     61.0
+Tea                           120,501         69,205    1,929     57.4
+  Rank by revenue      : Juice > Smoothie > Lemonade > Tea
+  Rank by gross profit : Juice > Smoothie > Lemonade > Tea
+  Rank by units        : Juice > Smoothie > Lemonade > Tea
+  Best margin: Lemonade (61.0%) | Lowest margin: Smoothie (45.2%)
+
+Outlet x Product net revenue matrix (rows A,B,C | cols product 1-8):
+[[107793. 137715. 105390.  81165. 135173. 134619.  52989.  39789.]
+ [104946. 140556.  87960.  68860. 135115. 137867.  49691.  41654.]
+ [ 94773. 101218.  75597.  59094.  87822. 107203.  33865.  39059.]]
+Column totals via axis=0: [307512. 379489. 268947. 209119. 358109. 379689. 136546. 120501.]
+Row totals via axis=1   : [794633. 766648. 598631.]
+
+Why highest volume may not be most profitable:
+  Most units: Orange Juice (3,835); most gross profit: Mango Juice (193,385). Profit = units x (price after discount - cost), so a cheap high-volume product earns less per unit than a pricier lower-volume one.
+  Gross profit per unit: Orange Juice=42.3, Mango Juice=55.2, Apple Juice=51.7, Watermelon Juice=42.4, Banana Smoothie=63.5, Mixed Fruit Smoothie=70.5, Lemonade=30.3, Iced Tea=35.9
+
+==============================================================================
+TASK F / PHASE 5 - DESCRIPTIVE STATISTICS
+==============================================================================
+std(s)=sample (ddof=1), std(p)=population (ddof=0). skew>0 => long right tail.
+net_revenue / txn      n=4980  mean=   433.72 median=   382.31 std(s)=  285.16 std(p)=  285.13 Q1=  210.01 Q3=  596.90 min=   35.91 max= 1599.19 ptp= 1563.28 skew= 0.94
+gross_profit / txn     n=4980  mean=   220.37 median=   202.37 std(s)=  137.46 std(p)=  137.44 Q1=  110.38 Q3=  304.31 min=  -21.83 max=  889.70 ptp=  911.53 skew= 0.80
+unit_price             n=4980  mean=   107.23 median=    98.66 std(s)=   37.67 std(p)=   37.67 Q1=   82.20 Q3=  126.41 min=   46.51 max=  224.77 ptp=  178.26 skew= 0.58
+quantity               n=4980  mean=     4.51 median=     5.00 std(s)=    2.30 std(p)=    2.30 Q1=    2.00 Q3=    7.00 min=    1.00 max=    8.00 ptp=    7.00 skew=-0.02
+discount_rate          n=4980  mean=     0.11 median=     0.10 std(s)=    0.07 std(p)=    0.07 Q1=    0.05 Q3=    0.15 min=    0.00 max=    0.59 ptp=    0.59 skew= 0.34
+
+Mean transaction value 433.72 vs median 382.31: mean > median -> right-skewed (a few big baskets pull the mean up)
+quantile(0.9)=833.26  percentile(99)=1275.90
+Histogram of net revenue per transaction:
+      35.9 -    231.3 |  1429 ############################################################
+     231.3 -    426.7 |  1367 #########################################################
+     426.7 -    622.1 |  1061 ############################################
+     622.1 -    817.6 |   582 ########################
+     817.6 -   1013.0 |   318 #############
+    1013.0 -   1208.4 |   134 #####
+    1208.4 -   1403.8 |    75 ###
+    1403.8 -   1599.2 |    14 
+
+Unweighted mean price=107.23  vs quantity-weighted (np.average)=107.50
+Customer rating: valid n=4957, mean=3.845, median=4.0  (missing/invalid ignored, never set to 0)
+
+==============================================================================
+TASK G / PHASE 7 - DAILY TREND (day_index 1-30)
+==============================================================================
+day  txns    revenue gross profit       chg    chg%       MA7     z  flag
+  1   182     83,866       43,089       nan     nan       nan  1.53  
+  2   148     64,265       33,141   -19,602   -23.4       nan -1.00  
+  3   136     55,242       28,930    -9,023   -14.0       nan -2.16  REVIEW
+  4   169     85,046       42,138    29,804    54.0       nan  1.68  REVIEW
+  5   165     71,634       36,969   -13,412   -15.8       nan -0.05  
+  6   188     84,841       43,501    13,206    18.4       nan  1.66  
+  7   177     82,589       41,747    -2,251    -2.7    75,355  1.37  
+  8   150     68,155       34,595   -14,435   -17.5    73,110 -0.50  
+  9   176     77,310       39,184     9,156    13.4    74,974  0.69  
+ 10   161     70,852       36,268    -6,458    -8.4    77,204 -0.15  
+ 11   175     81,230       41,517    10,378    14.6    76,659  1.19  
+ 12   153     63,948       32,837   -17,282   -21.3    75,561 -1.04  
+ 13   172     75,884       38,916    11,936    18.7    74,281  0.50  
+ 14   168     70,328       35,643    -5,556    -7.3    72,529 -0.22  
+ 15   167     71,889       36,103     1,561     2.2    73,063 -0.01  
+ 16   163     74,918       37,673     3,029     4.2    72,721  0.38  
+ 17   177     80,979       40,786     6,061     8.1    74,168  1.16  
+ 18   180     75,329       38,332    -5,650    -7.0    73,325  0.43  
+ 19   144     61,497       30,903   -13,832   -18.4    72,975 -1.35  
+ 20   170     72,084       36,634    10,587    17.2    72,432  0.01  
+ 21   168     74,326       37,413     2,242     3.1    73,003  0.30  
+ 22   173     69,811       35,759    -4,515    -6.1    72,706 -0.28  
+ 23   162     62,131       31,924    -7,680   -11.0    70,879 -1.27  
+ 24   164     70,207       35,358     8,076    13.0    69,340 -0.23  
+ 25   171     73,357       36,860     3,150     4.5    69,059  0.18  
+ 26   161     66,163       33,363    -7,193    -9.8    69,725 -0.75  
+ 27   159     61,139       30,937    -5,025    -7.6    68,162 -1.40  
+ 28   150     63,049       32,127     1,910     3.1    66,551 -1.15  
+ 29   166     69,482       35,135     6,433    10.2    66,504 -0.32  
+ 30   185     78,366       39,656     8,884    12.8    68,823  0.82  
+
+Best day : 4 (INR 85,046) | Worst day: 3 (INR 55,242)
+Days flagged for review (|z|>2, IQR fence, or |change|>25%): [3, 4]
+Scope note: only 30 days -> no annual seasonality claims. Day-of-cycle (day mod 7) is shown only as an indicative pattern because the calendar start date is unknown.
+Mean revenue by (day_index mod 7): 0:72,573, 1:72,640, 2:71,398, 3:69,320, 4:78,740, 5:65,810, 6:73,487
+
+==============================================================================
+TASK H - DISCOUNT BANDS (valid records)
+==============================================================================
+band           txns   units  avg qty     net rev  gross profit  margin%
+0%              858    3828     4.46     404,497       227,471     56.2
+5%              907    4198     4.63     440,677       234,864     53.3
+10%            1267    5678     4.48     547,472       280,306     51.2
+15%             999    4464     4.47     409,236       196,649     48.1
+20%             704    3155     4.48     269,688       121,698     45.1
+25%             240    1105     4.60      87,198        36,353     41.7
+30%+ (high)       5      28     5.60       1,145            96      8.4
+
+corr(discount, quantity)   = +0.001   cov = +0.0001
+corr(discount, row margin) = -0.620
+Within-product corr(discount, quantity): P1=+0.05, P2=-0.02, P3=-0.04, P4=-0.00, P5=-0.04, P6=-0.03, P7=+0.03, P8=+0.05
+Average within-product corr = -0.001
+
+Interpretation: there is essentially no linear association between discount and quantity (r=+0.00); deeper discounts are associated with lower margin (r=-0.62), which is mostly arithmetic (a discount lowers revenue per unit while cost stays fixed).
+Caveats: observational data - correlation is not causation. Discounts were not randomly assigned (selection bias); product, outlet and day may confound the relationship; the high-discount band is very small, so it is unreliable.
+
+==============================================================================
+TASK I / PHASE 8 - ANOMALY REGISTER
+==============================================================================
+Statistical outliers are judged per product: net revenue > Q3 + 3xIQR (R14) or |z| > 3 (R15).
+R14 flagged 1 rows, R15 flagged 1 rows (a statistical outlier is NOT automatically an error - large baskets can be genuine).
+Flagged unique transactions: 50  -> saved to exception_register.csv
+
+Top 15 priorities (largest calculable financial impact first):
+  #   txn id  day out prod   net rev  reasons
+  1   103950    8   1    7      1068  R11|R14|R15
+  2   103912   25   2    2       818  R13
+  3   103516    4   2    2       796  R07
+  4   102031   12   2    3       684  R13
+  5   104097   18   0    3       671  R02
+  6   100950   13   1    3       659  R03
+  7   103849   13   2    5       646  R01
+  8   102132    8   1    1       612  R03
+  9   100658   15   1    4       560  R13
+ 10   101758   10   1    3       498  R13
+ 11   104838   10   2    1       494  R01
+ 12   104838   14   1    2       490  R01
+ 13   103780    8   3    2       468  R03
+ 14   104147   22   3    8       463  R10
+ 15   103343   23   1    2       455  R07
+
+Reason-code frequency:
+  R01 Duplicate transaction ID                   10
+  R02 Unknown outlet                             2
+  R03 Category/product mismatch                  4
+  R04 Quantity <= 0                              4
+  R05 Missing unit price                         4
+  R06 Negative/zero unit price                   2
+  R07 Missing unit cost                          4
+  R08 Negative unit cost                         2
+  R09 Discount > 100%                            2
+  R10 Invalid customer rating                    3
+  R11 High price for product (IQR)               3
+  R12 High discount (>=30%)                      5
+  R13 Zero stock before sale                     5
+  R14 Net revenue outlier (IQR on valid rows)    1
+  R15 Extreme z-score on net revenue (|z|>3)     1
+
+==============================================================================
+TASK J - DISCOUNT SCENARIO ANALYSIS (scenario, NOT a forecast)
+==============================================================================
+Same 4980 valid records used in every scenario. Baseline net revenue = 2,159,912, gross profit = 1,097,436
+
+Demand-response factor k is an ASSUMPTION: quantity x (1 + k x (new_rate - old_rate)); k=0 means quantities do not react.
+
+k = 0.0  (quantities held constant)
+ flat disc   net revenue    chg%   gross profit    chg%
+        0%     2,413,986   +11.8      1,351,509   +23.2
+        5%     2,293,286    +6.2      1,230,810   +12.2
+       10%     2,172,587    +0.6      1,110,111    +1.2
+       15%     2,051,888    -5.0        989,411    -9.8
+       20%     1,931,189   -10.6        868,712   -20.8
+
+k = 0.5  (+0.5% qty per +1pp discount)
+ flat disc   net revenue    chg%   gross profit    chg%
+        0%     2,286,949    +5.9      1,280,359   +16.7
+        5%     2,229,934    +3.2      1,196,782    +9.1
+       10%     2,166,884    +0.3      1,107,169    +0.9
+       15%     2,097,798    -2.9      1,011,522    -7.8
+       20%     2,022,678    -6.4        909,840   -17.1
+
+k = 1.0  (+1.0% qty per +1pp discount)
+ flat disc   net revenue    chg%   gross profit    chg%
+        0%     2,159,912    +0.0      1,209,208   +10.2
+        5%     2,166,581    +0.3      1,162,753    +6.0
+       10%     2,161,180    +0.1      1,104,228    +0.6
+       15%     2,143,709    -0.8      1,033,633    -5.8
+       20%     2,114,168    -2.1        950,968   -13.3
+
+k = 2.0  (+2.0% qty per +1pp discount)
+ flat disc   net revenue    chg%   gross profit    chg%
+        0%     1,906,103   -11.8      1,067,060    -2.8
+        5%     2,039,952    -5.6      1,094,740    -0.2
+       10%     2,149,773    -0.5      1,098,346    +0.1
+       15%     2,235,530    +3.5      1,077,855    -1.8
+       20%     2,297,147    +6.4      1,033,224    -5.9
+
+Gross-profit-maximising flat discount by assumed k: k=0.0: 0%, k=0.5: 0%, k=1.0: 0%, k=2.0: 10%
+Assumptions: flat discount on every line, unit price/cost unchanged, no cannibalisation, no competitor response, no capacity limits. Limitations: demand response is unobserved in this data, so k is hypothetical; 30 days only; gross profit excludes operating costs.
+
+==============================================================================
+PHASE 10 - COMBINING / SPLITTING ARRAYS
+==============================================================================
+hstack(ids/day/outlet, net_revenue): shape (6, 4)
+vstack of two 3-row blocks: shape (6, 3)
+concatenate axis=0: (6,) | stack axis=1: (6, 2)
+array_split into 4 chunks, sizes=[1245, 1245, 1245, 1245]; sum of chunk sums == total: True
+split(range(10),5) -> [[np.int64(0), np.int64(1)], [np.int64(2), np.int64(3)], [np.int64(4), np.int64(5)], [np.int64(6), np.int64(7)], [np.int64(8), np.int64(9)]]
+reshape/ravel/flatten/T/expand_dims/squeeze shapes: (3, 6), (18,), (18,), (3, 6), (6, 1), (6,)
+cumprod([1.1]*3)=[1.1   1.21  1.331] | log1p(100)=4.615 | sqrt(16)=4.0
+matmul vs einsum vs vectorised net revenue all equal 2,159,912.43
+seeded sample of 200 transactions: mean=448.78 vs population mean=433.72 (synthetic demonstration only)
+isclose(0.1+0.2, 0.3) = True;  clip example: [ 0  4 10];  round(2.567,1)=2.6; maximum/minimum -> [3 5], [1 3]
+nan_to_num only when justified: [1. 0.]  (NOT used on ratings/prices in this project)
+datetime64/timedelta64 demo: ['2026-01-01' '2026-01-02' '2026-01-03']  diff=[1 1]
+
+==============================================================================
+TASK K / PHASE 11 - VALIDATION TESTS
+==============================================================================
+1) Hand-calculation vs NumPy for 5 sample rows:
+  row  qty   price   cost  disc     gross       net     cogs        GP   ok
+    0    5   88.97  36.73  0.10    444.85    400.37   183.65    216.72  yes
+    1    7   75.36  30.55  0.00    527.52    527.52   213.85    313.67  yes
+    2    1  147.40  70.42  0.10    147.40    132.66    70.42     62.24  yes
+    3    7   68.33  25.72  0.10    478.31    430.48   180.04    250.44  yes
+    4    3  175.85  87.67  0.10    527.55    474.79   263.01    211.78  yes
+2) Known example (10 x 100, 20% off, cost 40): gross 1000, net 800, COGS 400, GP 400, margin 50% -> PASS
+3) NaN price -> NaN revenue (never silently 0) -> PASS
+4) Zero denominator (net revenue = 0) -> margin NaN, no warning/inf -> PASS
+5) 1-D / wrong-shape input raises ValueError -> PASS
+6) gross - discount = net; net - COGS = profit; all analytic values finite -> PASS
+7) Raw array is read-only - cannot be overwritten silently -> PASS
+8) Outlet totals reconcile to grand total -> PASS
+
+DEBUGGING / DOCUMENTED BUG FIX
+  BUG    : casting ratings with NaN to int gave min=-9223372036854775808 (garbage instead of 'missing').
+  FIX    : drop/mask NaN first, then cast -> min=0 max=7; and never replace missing ratings with 0.
+  Shape mismatch caught: operands could not be broadcast together with shapes (3,) (4,) 
+  Overflow demo: int8 100+100 = -56 (wraps!). Money arrays use float64.
+  View vs copy: slice shares memory=True, copy shares=False
+  axis reminder: sum(axis=0) collapses rows (one value per column); sum(axis=1) collapses columns.
+  (and/or) bug: `(a>1) and (a<3)` raises ValueError for arrays; use `(a>1) & (a<3)` with parentheses.
+
+  Runtime: python loop 6.04 ms vs vectorised 0.180 ms (same answer: 2,159,912.43)
+ALL VALIDATION ASSERTIONS PASSED
+
+(matplotlib not installed - charts skipped. `pip install matplotlib` to enable.)
+
+==============================================================================
+PHASE 12 - DONE
+==============================================================================
+Files written to: C:\Users\Admin\PycharmProjects\WelcomeScreen\Module_01\Assingment\outputs

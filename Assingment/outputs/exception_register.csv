@@ -1,0 +1,51 @@
+priority,transaction_id,day,outlet,product,reason_codes,reason_text,net_revenue_est,gross_profit_est,impact_calculable
+1,103950,8,1,7,R11|R14|R15,High price for product (IQR); Net revenue outlier (IQR on valid rows); Extreme z-score on net revenue (|z|>3),1067.54,889.7,1
+2,103912,25,2,2,R13,Zero stock before sale,817.88,432.18,1
+3,103516,4,2,2,R07,Missing unit cost,796.39,,1
+4,102031,12,2,3,R13,Zero stock before sale,684.32,320.95,1
+5,104097,18,0,3,R02,Unknown outlet,670.92,391.38,1
+6,100950,13,1,3,R03,Category/product mismatch,658.98,357.48,1
+7,103849,13,2,5,R01,Duplicate transaction ID,646.02,298.52,1
+8,102132,8,1,1,R03,Category/product mismatch,611.71,269.23,1
+9,100658,15,1,4,R13,Zero stock before sale,559.81,282.61,1
+10,101758,10,1,3,R13,Zero stock before sale,498.14,252.54,1
+11,104838,10,2,1,R01,Duplicate transaction ID,493.88,264.32,1
+12,104838,14,1,2,R01,Duplicate transaction ID,490.2,236.35,1
+13,103780,8,3,2,R03,Category/product mismatch,467.92,186.42,1
+14,104147,22,3,8,R10,Invalid customer rating,462.98,235.78,1
+15,103343,23,1,2,R07,Missing unit cost,455.28,,1
+16,104593,28,2,3,R01,Duplicate transaction ID,450.49,245.33,1
+17,104227,12,2,5,R03,Category/product mismatch,430.95,192.27,1
+18,103849,19,1,2,R01,Duplicate transaction ID,426.78,221.94,1
+19,101571,29,1,4,R01,Duplicate transaction ID,417.18,218.58,1
+20,104218,18,1,8,R10,Invalid customer rating,416.22,199.66,1
+21,101304,28,3,3,R08,Negative unit cost,350.47,,1
+22,104041,15,2,1,R01,Duplicate transaction ID,344.72,167.47,1
+23,100289,10,3,1,R12,High discount (>=30%),339.83,18.63,1
+24,101422,15,9,2,R02,Unknown outlet,321.89,143.66,1
+25,102819,3,2,2,R12,High discount (>=30%),309.91,-21.83,1
+26,101331,16,3,7,R13,Zero stock before sale,298.24,176.86,1
+27,104041,9,2,4,R01,Duplicate transaction ID,252.62,144.29,1
+28,102005,5,1,7,R11,High price for product (IQR),230.94,196.1,1
+29,103292,27,3,7,R07,Missing unit cost,222.2,,1
+30,101873,18,2,8,R12,High discount (>=30%),212.9,77.65,1
+31,102869,10,2,7,R12,High discount (>=30%),206.77,35.33,1
+32,101571,1,3,4,R01,Duplicate transaction ID,198.82,103.96,1
+33,101468,16,3,4,R11,High price for product (IQR),166.23,133.57,1
+34,103409,5,3,6,R08,Negative unit cost,158.78,,1
+35,104823,6,2,2,R07,Missing unit cost,112.32,,1
+36,101687,8,1,6,R12,High discount (>=30%),75.27,-14.12,1
+37,104593,27,2,4,R01,Duplicate transaction ID,68.94,33.52,1
+38,101551,28,3,7,R10,Invalid customer rating,43.13,23.59,1
+39,100070,25,2,2,R04,Quantity <= 0,,0.0,0
+40,100083,30,1,7,R04,Quantity <= 0,,0.0,0
+41,100368,28,2,3,R09,Discount > 100%,,-271.47,0
+42,101118,26,3,1,R05,Missing unit price,,,0
+43,101404,23,3,3,R06,Negative/zero unit price,,-113.08,0
+44,101544,21,1,1,R05,Missing unit price,,,0
+45,101798,1,1,4,R09,Discount > 100%,,-358.01,0
+46,101838,10,3,6,R04,Quantity <= 0,,-218.67,0
+47,102985,29,2,3,R05,Missing unit price,,,0
+48,103622,27,1,6,R05,Missing unit price,,,0
+49,103923,15,3,1,R06,Negative/zero unit price,,-377.59,0
+50,104693,27,1,2,R04,Quantity <= 0,,-38.37,0
