@@ -339,9 +339,6 @@ def task_d_metrics(view):
     return mt
 
 
-# ----------------------------------------------------------------------------
-# TASK E / PHASE 6 - GROUP COMPARISONS
-# ----------------------------------------------------------------------------
 def group_sum(codes, values, n_groups):
     """Sum `values` by integer code 1..n_groups using bincount (index 0 dropped)."""
     return np.bincount(codes.astype(int), weights=values, minlength=n_groups + 1)[1:]
@@ -402,9 +399,6 @@ def task_e_groups(view, cat_clean, mt):
     return res
 
 
-# ----------------------------------------------------------------------------
-# TASK F / PHASE 5 - DESCRIPTIVE STATISTICS
-# ----------------------------------------------------------------------------
 def describe(label, x):
     x = x[np.isfinite(x)]
     q1, q2, q3 = np.percentile(x, [25, 50, 75])
@@ -444,9 +438,6 @@ def task_f_stats(view, mt):
         f"median={np.nanmedian(r[valid]):.1f}  (missing/invalid ignored, never set to 0)")
 
 
-# ----------------------------------------------------------------------------
-# TASK G / PHASE 7 - DAILY TREND
-# ----------------------------------------------------------------------------
 def task_g_daily(view, mt):
     section("TASK G / PHASE 7 - DAILY TREND (day_index 1-30)")
     day = view[:, C["day_index"]]
@@ -624,7 +615,6 @@ def task_i_anomalies(raw, masks):
         r = raw[i]
         nr = "n/a" if np.isnan(impact[i]) else f"{net_all[i]:.0f}"
         say(f"{rank:>3}{int(r[0]):>9}{int(r[1]):>5}{int(r[2]):>4}{int(r[3]):>5}{nr:>10}  {'|'.join(reasons[i])}")
-    # reason-code frequency
     from collections import Counter
     cnt = Counter(c for rs in reasons for c in rs)
     say("\nReason-code frequency:")
@@ -634,9 +624,6 @@ def task_i_anomalies(raw, masks):
                 iqr_n=int(iqr_flag.sum()))
 
 
-# ----------------------------------------------------------------------------
-# TASK J / PHASE 9 - SCENARIOS
-# ----------------------------------------------------------------------------
 def task_j_scenarios(view, mt):
     section("TASK J - DISCOUNT SCENARIO ANALYSIS (scenario, NOT a forecast)")
     qty, price, cost = view[:, C["quantity"]], view[:, C["unit_price"]], view[:, C["unit_cost"]]
@@ -645,22 +632,20 @@ def task_j_scenarios(view, mt):
     say(f"Same {len(view)} valid records used in every scenario. Baseline net revenue = {base_net:,.0f}, "
         f"gross profit = {base_gp:,.0f}")
 
-    scen_rates = np.array([0.0, 0.05, 0.10, 0.15, 0.20])   # flat discount applied to every line
-    k_values = np.array([0.0, 0.5, 1.0, 2.0])              # demand response: % qty change per 1 pp discount change
+    scen_rates = np.array([0.0, 0.05, 0.10, 0.15, 0.20])   
+    k_values = np.array([0.0, 0.5, 1.0, 2.0])             
     say("\nDemand-response factor k is an ASSUMPTION: quantity x (1 + k x (new_rate - old_rate)); "
         "k=0 means quantities do not react.")
 
-    # broadcasting: (scenarios, 1, 1) x (1, records) -> we build (n_k, n_s, n_records) cube
     rate = scen_rates[None, :, None]
     k = k_values[:, None, None]
     factor = np.clip(1 + k * (rate - disc0[None, None, :]), 0, None)
     q_new = qty[None, None, :] * factor
     net = q_new * price * (1 - rate)
     gp = net - q_new * cost
-    net_tot, gp_tot = net.sum(axis=2), gp.sum(axis=2)                  # shape (n_k, n_s)
+    net_tot, gp_tot = net.sum(axis=2), gp.sum(axis=2)                  
     assert net_tot.shape == (len(k_values), len(scen_rates))
 
-    # sanity: flat-actual check reproduces baseline when rate == actual
     chk = (qty * price * (1 - disc0)).sum()
     np.testing.assert_allclose(chk, base_net)
 
@@ -681,9 +666,7 @@ def task_j_scenarios(view, mt):
     return dict(rates=scen_rates, ks=k_values, net=net_tot, gp=gp_tot, base_net=base_net, base_gp=base_gp, best=best)
 
 
-# ----------------------------------------------------------------------------
-# PHASE 10 - PIPELINE / ARRAY COMBINATION DEMO
-# ----------------------------------------------------------------------------
+
 def phase10_pipeline_demo(view, mt):
     section("PHASE 10 - COMBINING / SPLITTING ARRAYS")
     a = view[:6, :3]
@@ -706,7 +689,7 @@ def phase10_pipeline_demo(view, mt):
     np.testing.assert_allclose(via_dot, via_einsum)
     np.testing.assert_allclose(via_dot, mt["net_revenue"].sum())
     say(f"matmul vs einsum vs vectorised net revenue all equal {via_dot:,.2f}")
-    # seeded random simulation (synthetic demo only)
+    
     rng = np.random.default_rng(42)
     sample = rng.choice(mt["net_revenue"], size=200, replace=False)
     say(f"seeded sample of 200 transactions: mean={sample.mean():.2f} vs population mean="
@@ -719,12 +702,10 @@ def phase10_pipeline_demo(view, mt):
     say(f"datetime64/timedelta64 demo: {dt}  diff={np.diff(dt)}")
 
 
-# ----------------------------------------------------------------------------
-# TASK K / PHASE 11 - VALIDATION TESTS, DEBUGGING, OPTIMISATION
-# ----------------------------------------------------------------------------
+
 def task_k_validation(raw, view, mt):
     section("TASK K / PHASE 11 - VALIDATION TESTS")
-    # 1) hand-calculated rows, written out in plain Python (independent of vectorised code)
+    
     say("1) Hand-calculation vs NumPy for 5 sample rows:")
     say(f"{'row':>5}{'qty':>5}{'price':>8}{'cost':>7}{'disc':>6}{'gross':>10}{'net':>10}{'cogs':>9}{'GP':>10}{'ok':>5}")
     sample_idx = [0, 1, 2, 3, 4]
@@ -875,9 +856,7 @@ def make_charts(groups, daily, scen, disc):
     say("\nCharts saved: chart_outlet_product.png, chart_daily_trend.png, chart_scenarios.png")
 
 
-# ----------------------------------------------------------------------------
-# TASK L / D8 - EXECUTIVE REPORT
-# ----------------------------------------------------------------------------
+
 def write_final_report(raw, view, masks, exclude, any_flag, mt, groups, daily, disc, anom, scen):
     o_names, o_rev, o_gp, o_u = groups["outlet"]
     p_names, p_rev, p_gp, p_u, p_margin = groups["product"]
@@ -966,9 +945,7 @@ def write_final_report(raw, view, masks, exclude, any_flag, mt, groups, daily, d
     (OUT_DIR / "report.md").write_text("\n".join(L), encoding="utf-8")
 
 
-# ----------------------------------------------------------------------------
-# MAIN
-# ----------------------------------------------------------------------------
+
 def main():
     say("FRESHFLOW JUICE COMPANY - NUMPY DATA ANALYST ASSIGNMENT")
     say(f"NumPy version: {np.__version__} | data file: {DATA_PATH}")
